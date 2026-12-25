@@ -13,6 +13,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { db, recordAudit } from "../db.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
+import { PQ_ACTIVITY_CATEGORIES, pqChecklistKey } from "./pq.js";
 
 export const integrationRouter = Router();
 
@@ -30,8 +31,8 @@ integrationRouter.post("/tamm/applications", requireAuth, requireRole("admin"), 
   const { esp_id, activity_category, reason } = req.body ?? {};
   const esp = db.prepare("SELECT * FROM esps WHERE id = ?").get(esp_id) as { id: string; sector: string } | undefined;
   if (!esp) return res.status(404).json({ error: "Unknown ESP" });
-  if (typeof activity_category !== "string" || !activity_category) {
-    return res.status(400).json({ error: "activity_category is required" });
+  if (typeof activity_category !== "string" || !PQ_ACTIVITY_CATEGORIES[activity_category]) {
+    return res.status(400).json({ error: `activity_category must be one of ${Object.keys(PQ_ACTIVITY_CATEGORIES).join(", ")}` });
   }
   if (!["NEW_ENTITY", "FIRST_RENEWAL", "ADD_ACTIVITY_CATEGORY"].includes(reason)) {
     return res.status(400).json({ error: "reason must be one of NEW_ENTITY, FIRST_RENEWAL, ADD_ACTIVITY_CATEGORY" });
@@ -47,7 +48,7 @@ integrationRouter.post("/tamm/applications", requireAuth, requireRole("admin"), 
   const insertEntry = db.prepare(
     `INSERT INTO pq_criterion_entries (id, application_id, criterion_id, outcome, updated_by) VALUES (?, ?, ?, 'Manual review', 'system-tamm')`
   );
-  for (const c of classificationData.pqCriteria[esp.sector] ?? []) {
+  for (const c of classificationData.pqCriteria[pqChecklistKey(activity_category, esp.sector)] ?? []) {
     insertEntry.run(nanoid(), id, c.id);
   }
 
