@@ -183,7 +183,7 @@ pqRouter.post("/:id/issue-authorisation", requireRole("licensing", "admin"), (re
   const esp = db.prepare("SELECT * FROM esps WHERE id = ?").get(app.esp_id) as { sector: string; legal_name: string } | undefined;
   if (!esp) return res.status(404).json({ error: "ESP not found" });
 
-  const licenceNumber = `${esp.sector === "Treatment" ? "EP" : "WML"}-${Math.floor(10000 + Math.random() * 89999)}`;
+  const licenceNumber = `${pqChecklistKey(app.pq_activity_category, esp.sector) === "Treatment" ? "EP" : "WML"}-${Math.floor(10000 + Math.random() * 89999)}`;
   const issueDate = new Date();
   const expiryDate = new Date(issueDate);
   expiryDate.setMonth(expiryDate.getMonth() + 12);
