@@ -3,6 +3,8 @@ import { api, ApiError } from "../../api/client";
 
 type Esp = { id: string; legal_name: string; sector: string; licence_status: string };
 
+const toActivityCategory = (sector: string) => `WASTE_${sector.toUpperCase()}`;
+
 export default function IntegrationSimulator() {
   const [esps, setEsps] = useState<Esp[]>([]);
   const [selected, setSelected] = useState("");
@@ -17,7 +19,7 @@ export default function IntegrationSimulator() {
       setEsps(r.esps);
       if (r.esps[0]) {
         setSelected(r.esps[0].id);
-        setActivityCategory(r.esps[0].sector);
+        setActivityCategory(toActivityCategory(r.esps[0].sector));
       }
     });
   }, []);
@@ -57,7 +59,7 @@ export default function IntegrationSimulator() {
           onChange={(e) => {
             setSelected(e.target.value);
             const esp = esps.find((x) => x.id === e.target.value);
-            if (esp) setActivityCategory(esp.sector);
+            if (esp) setActivityCategory(toActivityCategory(esp.sector));
           }}
           className="w-full border border-slate-300 rounded px-3 py-2 text-sm mb-4"
         >
@@ -70,7 +72,7 @@ export default function IntegrationSimulator() {
         <label className="block text-sm font-medium text-slate-700 mb-1">Activity category</label>
         <select value={activityCategory} onChange={(e) => setActivityCategory(e.target.value)} className="w-full border border-slate-300 rounded px-3 py-2 text-sm mb-4">
           {["Transportation", "Trading", "Treatment"].map((c) => (
-            <option key={c} value={c}>
+            <option key={c} value={toActivityCategory(c)}>
               {c}
             </option>
           ))}
