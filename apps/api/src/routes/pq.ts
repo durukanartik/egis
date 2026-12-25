@@ -23,6 +23,16 @@ const classificationData: { pqCriteria: Record<string, PqCriterion[]> } = JSON.p
 
 const RESULTS = ["Eligible", "Conditional", "Not eligible", "Manual review"] as const;
 
+export const PQ_ACTIVITY_CATEGORIES: Record<string, string> = {
+  WASTE_TRANSPORTATION: "Transportation",
+  WASTE_TRADING: "Trading",
+  WASTE_TREATMENT: "Treatment",
+};
+
+export function pqChecklistKey(activityCategory: string | null, espSector: string): string {
+  return (activityCategory && PQ_ACTIVITY_CATEGORIES[activityCategory]) || espSector;
+}
+
 type PqApplicationRow = {
   id: string;
   esp_id: string;
@@ -70,7 +80,7 @@ pqRouter.get("/:id", (req, res) => {
   const esp = db.prepare("SELECT * FROM esps WHERE id = ?").get(app.esp_id) as { sector: string } | undefined;
   if (!esp) return res.status(404).json({ error: "ESP not found" });
 
-  const criteria = classificationData.pqCriteria[esp.sector] ?? [];
+  const criteria = classificationData.pqCriteria[pqChecklistKey(app.pq_activity_category, esp.sector)] ?? [];
   const entryRows = db.prepare("SELECT * FROM pq_criterion_entries WHERE application_id = ?").all(req.params.id) as Array<{
     criterion_id: string;
     outcome: string;
@@ -173,7 +183,7 @@ pqRouter.post("/:id/issue-authorisation", requireRole("licensing", "admin"), (re
   const esp = db.prepare("SELECT * FROM esps WHERE id = ?").get(app.esp_id) as { sector: string; legal_name: string } | undefined;
   if (!esp) return res.status(404).json({ error: "ESP not found" });
 
-  const licenceNumber = `${esp.sector === "Treatment" ? "EP" : "WML"}-${Math.floor(10000 + Math.random() * 89999)}`;
+  const licenceNumber = `${pqChecklistKey(app.pq_activity_category, esp.sector) === "Treatment" ? "EP" : "WML"}-${Math.floor(10000 + Math.random() * 89999)}`;
   const issueDate = new Date();
   const expiryDate = new Date(issueDate);
   expiryDate.setMonth(expiryDate.getMonth() + 12);
