@@ -6,6 +6,8 @@ type Esp = { id: string; legal_name: string; sector: string; licence_status: str
 export default function IntegrationSimulator() {
   const [esps, setEsps] = useState<Esp[]>([]);
   const [selected, setSelected] = useState("");
+  const [activityCategory, setActivityCategory] = useState("");
+  const [reason, setReason] = useState("NEW_ENTITY");
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -13,7 +15,10 @@ export default function IntegrationSimulator() {
   useEffect(() => {
     api<{ esps: Esp[] }>("/esps").then((r) => {
       setEsps(r.esps);
-      if (r.esps[0]) setSelected(r.esps[0].id);
+      if (r.esps[0]) {
+        setSelected(r.esps[0].id);
+        setActivityCategory(r.esps[0].sector);
+      }
     });
   }, []);
 
@@ -24,9 +29,9 @@ export default function IntegrationSimulator() {
     try {
       const res = await api<{ application_id: string; tamm_reference: string }>("/integration/tamm/applications", {
         method: "POST",
-        body: JSON.stringify({ esp_id: selected }),
+        body: JSON.stringify({ esp_id: selected, activity_category: activityCategory, reason }),
       });
-      setResult(`New application ${res.application_id} created (TAMM reference ${res.tamm_reference}). It now appears in the reviewer queue.`);
+      setResult(`New application ${res.application_id} created (TAMM reference ${res.tamm_reference}). It now appears in the PQ Queue.`);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Simulation failed");
     } finally {
@@ -47,14 +52,36 @@ export default function IntegrationSimulator() {
 
       <div className="bg-white rounded-xl shadow-sm border border-brand-grey-100 p-5 max-w-xl">
         <label className="block text-sm font-medium text-slate-700 mb-1">Environmental Service Provider</label>
-        <select value={selected} onChange={(e) => setSelected(e.target.value)} className="w-full border border-slate-300 rounded px-3 py-2 text-sm mb-4">
+        <select
+          value={selected}
+          onChange={(e) => {
+            setSelected(e.target.value);
+            const esp = esps.find((x) => x.id === e.target.value);
+            if (esp) setActivityCategory(esp.sector);
+          }}
+          className="w-full border border-slate-300 rounded px-3 py-2 text-sm mb-4"
+        >
           {esps.map((e) => (
             <option key={e.id} value={e.id}>
               {e.legal_name} ({e.sector}, licence {e.licence_status})
             </option>
           ))}
         </select>
-        <button onClick={simulate} disabled={busy || !selected} className="px-4 py-2 bg-brand-blue-600 text-white text-sm rounded hover:bg-brand-blue-700 disabled:opacity-50">
+        <label className="block text-sm font-medium text-slate-700 mb-1">Activity category</label>
+        <select value={activityCategory} onChange={(e) => setActivityCategory(e.target.value)} className="w-full border border-slate-300 rounded px-3 py-2 text-sm mb-4">
+          {["Transportation", "Trading", "Treatment"].map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+        <label className="block text-sm font-medium text-slate-700 mb-1">Reason for PQ</label>
+        <select value={reason} onChange={(e) => setReason(e.target.value)} className="w-full border border-slate-300 rounded px-3 py-2 text-sm mb-4">
+          <option value="NEW_ENTITY">New entity</option>
+          <option value="FIRST_RENEWAL">First renewal</option>
+          <option value="ADD_ACTIVITY_CATEGORY">Add activity category</option>
+        </select>
+        <button onClick={simulate} disabled={busy || !selected || !activityCategory} className="px-4 py-2 bg-brand-blue-600 text-white text-sm rounded hover:bg-brand-blue-700 disabled:opacity-50">
           {busy ? "Submitting…" : "Simulate TAMM submission"}
         </button>
         {result && <p className="text-sm text-emerald-700 mt-3">{result}</p>}
